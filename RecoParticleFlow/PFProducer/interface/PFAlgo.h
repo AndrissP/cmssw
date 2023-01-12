@@ -29,6 +29,10 @@
 #include "RecoParticleFlow/PFClusterTools/interface/PFEnergyCalibration.h"
 #include "RecoParticleFlow/PFClusterTools/interface/PFEnergyCalibrationHF.h"
 
+// To make consumes work
+#include "FWCore/Framework/interface/ConsumesCollector.h"
+// To be able to import GenParticle Collection
+#include "DataFormats/HepMCCandidate/interface/GenParticle.h"
 /// \brief Particle Flow Algorithm
 /*!
   \author Colin Bernet
@@ -306,6 +310,7 @@ private:
   bool useVertices_ = false;
 
   edm::Handle<reco::MuonCollection> muonHandle_;
+  edm::EDGetTokenT<reco::GenParticleCollection> genParticlesToken_;
 };
 
 #endif

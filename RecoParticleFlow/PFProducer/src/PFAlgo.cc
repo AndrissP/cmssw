@@ -22,6 +22,7 @@ PFAlgo::PFAlgo(double nSigmaECAL,
       nSigmaHCAL_(nSigmaHCAL),
       calibration_(calibration),
       thepfEnergyCalibrationHF_(thepfEnergyCalibrationHF),
+      genParticlesToken_(consumes<reco::GenParticleCollection>(pset.getParameter<edm::InputTag>("genParticles"))),
       connector_() {
   pfmu_ = std::make_unique<PFMuonAlgo>(pset);
 
@@ -695,6 +696,7 @@ bool PFAlgo::recoTracksNotHCAL(const reco::PFBlock& block,
     const double previousSlopeEcal = slopeEcal;
     calibEcal = std::max(totalEcal, 0.);
     calibHcal = 0.;
+    // cout << endl << "First call" << endl;
     calibration_.energyEmHad(
         trackMomentum, calibEcal, calibHcal, clusterRef->positionREP().Eta(), clusterRef->positionREP().Phi());
     if (totalEcal > 0.)
@@ -852,10 +854,10 @@ void PFAlgo::elementLoop(const reco::PFBlock& block,
                          std::vector<bool>& deadArea) {
   LogTrace("PFAlgo|elementLoop") << "start of function PFAlgo::elementLoop, elements.size()" << elements.size();
   for (unsigned iEle = 0; iEle < elements.size(); iEle++) {
-    PFBlockElement::Type type = elements[iEle].type();
+    PFBlockElement::Type type = elements[iEle].type(); //what is type? //Andris
 
     LogTrace("PFAlgo|elementLoop") << "elements[iEle=" << iEle << "]=" << elements[iEle];
-    auto ret_decideType = decideType(elements, type, active, inds, deadArea, iEle);
+    auto ret_decideType = decideType(elements, type, active, inds, deadArea, iEle); //sorts elements into Ecal, HO, HF etc and puts into inds.
     if (ret_decideType == 1) {
       LogTrace("PFAlgo|elementLoop") << "ret_decideType==1, continuing";
       continue;
@@ -1199,6 +1201,13 @@ void PFAlgo::createCandidateHF(const reco::PFBlock& block,
   LogTrace("PFAlgo|createCandidateHF") << "starting function";
   assert(inds.hfEmIs.size() + inds.hfHadIs.size() == elements.size());
 
+  edm::Handle<reco::GenParticleCollection> genParticles;
+  iEvent.getByToken(genParticlesToken_,genParticles);
+
+  // for (size_t i = 0; i < genParticles->size(); ++i){
+  //   std::count << "Looping over gen particles = " << i <<;
+  // }
+  
   if (elements.size() == 1) {
     //Auguste: HAD-only calibration here
     reco::PFClusterRef clusterRef = elements[0].clusterRef();
@@ -1263,6 +1272,7 @@ void PFAlgo::createCandidateHF(const reco::PFBlock& block,
     double energyHfHad = chad->energy();
     double uncalibratedenergyHFEm = energyHfEm;
     double uncalibratedenergyHFHad = energyHfHad;
+    // cout << endl << "Second, third call" << endl;
     if (thepfEnergyCalibrationHF_.getcalibHF_use() == true) {
       energyHfEm = thepfEnergyCalibrationHF_.energyEmHad(
           uncalibratedenergyHFEm, 0.0, c0->positionREP().Eta(), c0->positionREP().Phi());
@@ -1379,6 +1389,8 @@ void PFAlgo::createCandidatesHCAL(const reco::PFBlock& block,
     ::math::XYZVector hadronAtECAL = totalHcal * hadronDirection;
 
     // Loop over all tracks associated to this HCAL cluster
+    double posTrackMomentum = 0;
+    double negTrackMomentum = 0;
     for (auto const& trk : sortedTracks) {
       unsigned iTrack = trk.second;
 
@@ -1468,7 +1480,7 @@ void PFAlgo::createCandidatesHCAL(const reco::PFBlock& block,
 
         if (letMuonEatCaloEnergy)
           muonHcal = totalHcal;
-        double muonEcal = 0.;
+        double muonEcal = 0.; //Andris: what is muon ECAL, HCAL ?? Energy left at ECAl/ HCAL with an assuption it is a muon?
         unsigned iEcal = 0;
         if (!sortedEcals.empty()) {
           iEcal = sortedEcals.begin()->second;
@@ -1681,11 +1693,24 @@ void PFAlgo::createCandidatesHCAL(const reco::PFBlock& block,
 
         }  // End loop ho associated to iTrack
       }    // end case: at least one ho element associated to iTrack
+      
+      // cout << "Track momentum = " << trackMomentum << "trackRef->charge() = " << trackRef->charge() << endl;
+      if (trackRef->charge() > 0 ){
+        posTrackMomentum += trackMomentum;
+      }else{
+        negTrackMomentum += trackMomentum;
+      }
 
     }  // end loop on tracks associated to hcal element iHcal
 
+    // cout << "pos track momentum = " << posTrackMomentum << "negTrackMomentum = " << negTrackMomentum << endl;
+    
     // Include totalHO in totalHCAL for the time being (it will be calibrated as HCAL energy)
     totalHcal += totalHO;
+
+    // assume negative tracks in hcal left a slightly smaller response
+    double antiparticle_corr = 0.3; // lower response coef proportional to the momentum of the negative tracks
+    totalHcal = totalHcal*(1 - antiparticle_corr*negTrackMomentum/(posTrackMomentum+negTrackMomentum));
 
     // test compatibility between calo and tracker. //////////////
 
@@ -1730,6 +1755,7 @@ void PFAlgo::createCandidatesHCAL(const reco::PFBlock& block,
       calibHcal = std::max(0., totalHcal);
       hadronAtECAL = calibHcal * hadronDirection;
       // Calibrate ECAL and HCAL energy under the hadron hypothesis.
+      // cout << endl << "Fourth call" << endl;
       calibration_.energyEmHad(totalChargedMomentum,
                                calibEcal,
                                calibHcal,
@@ -2580,6 +2606,7 @@ void PFAlgo::createCandidatesHCALUnlinked(const reco::PFBlock& block,
     // double slopeEcal = 1.0;
     double calibEcal = totalEcal > 0. ? totalEcal : 0.;
     double calibHcal = std::max(0., totalHcal);
+    // cout << endl << "Fifth call" << endl;
     if (hclusterRef->layer() == PFLayer::HF_HAD || hclusterRef->layer() == PFLayer::HF_EM) {
       //caloEnergy = totalHcal/0.7;
       calibEcal = totalEcal;
@@ -2666,7 +2693,7 @@ void PFAlgo::createCandidatesECAL(const reco::PFBlock& block,
 }
 
 void PFAlgo::processBlock(const reco::PFBlockRef& blockref,
-                          std::list<reco::PFBlockRef>& hcalBlockRefs,
+                          std::list<reco::PFBlockRef>& hcalBlockRefs,  // What is the need for it if we don't use it further on? //Andris
                           std::list<reco::PFBlockRef>& ecalBlockRefs,
                           PFEGammaFilters const* pfegamma) {
   assert(!blockref.isNull());
