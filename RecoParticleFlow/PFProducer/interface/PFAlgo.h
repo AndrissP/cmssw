@@ -310,7 +310,6 @@ private:
   bool useVertices_ = false;
 
   edm::Handle<reco::MuonCollection> muonHandle_;
-  edm::EDGetTokenT<reco::GenParticleCollection> genParticlesToken_;
 };
 
 #endif

@@ -98,6 +98,10 @@ private:
   PFEnergyCalibration pfEnergyCalibration_;
   PFEnergyCalibrationHF pfEnergyCalibrationHF_;
 
+
+  /// for matching with gen particles
+  edm::EDGetTokenT<reco::GenParticleCollection> genParticlesToken_;
+
   /// particle flow algorithm
   PFAlgo pfAlgo_;
 };
@@ -117,6 +121,8 @@ PFProducer::PFProducer(const edm::ParameterSet& iConfig)
                              iConfig.getParameter<std::vector<double>>("calibHF_b_HADonly"),
                              iConfig.getParameter<std::vector<double>>("calibHF_a_EMHAD"),
                              iConfig.getParameter<std::vector<double>>("calibHF_b_EMHAD")),
+      genParticlesToken_(consumes<reco::GenParticleCollection>(iConfig.getParameter<edm::InputTag>("genParticles"))),
+
       pfAlgo_(iConfig.getParameter<double>("pf_nsigma_ECAL"),
               iConfig.getParameter<double>("pf_nsigma_HCAL"),
               pfEnergyCalibration_,
@@ -256,6 +262,13 @@ void PFProducer::beginRun(const edm::Run& run, const edm::EventSetup& es) {
 
 void PFProducer::produce(Event& iEvent, const EventSetup& iSetup) {
   LogDebug("PFProducer") << "START event: " << iEvent.id().event() << " in run " << iEvent.id().run() << endl;
+
+  edm::Handle<reco::GenParticleCollection> genParticles;
+  iEvent.getByToken(genParticlesToken_,genParticles);
+
+  for (size_t i = 0; i < genParticles->size(); ++i){
+    std::cout << "Looping over gen particles pt = " << (*genParticles)[i].pt() << ", and eta = " << (*genParticles)[i].eta() << endl;
+  }
 
   //Assign the PFAlgo Parameters
   pfAlgo_.setPFVertexParameters(useVerticesForNeutral_, iEvent.get(vertices_));

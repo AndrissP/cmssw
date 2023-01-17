@@ -22,7 +22,6 @@ PFAlgo::PFAlgo(double nSigmaECAL,
       nSigmaHCAL_(nSigmaHCAL),
       calibration_(calibration),
       thepfEnergyCalibrationHF_(thepfEnergyCalibrationHF),
-      genParticlesToken_(consumes<reco::GenParticleCollection>(pset.getParameter<edm::InputTag>("genParticles"))),
       connector_() {
   pfmu_ = std::make_unique<PFMuonAlgo>(pset);
 
@@ -1201,12 +1200,6 @@ void PFAlgo::createCandidateHF(const reco::PFBlock& block,
   LogTrace("PFAlgo|createCandidateHF") << "starting function";
   assert(inds.hfEmIs.size() + inds.hfHadIs.size() == elements.size());
 
-  edm::Handle<reco::GenParticleCollection> genParticles;
-  iEvent.getByToken(genParticlesToken_,genParticles);
-
-  // for (size_t i = 0; i < genParticles->size(); ++i){
-  //   std::count << "Looping over gen particles = " << i <<;
-  // }
   
   if (elements.size() == 1) {
     //Auguste: HAD-only calibration here
