@@ -18,8 +18,9 @@ using namespace edm;
 
 
 PFProducer::PFProducer(const edm::ParameterSet& iConfig)
-  : putToken_{produces<reco::PFCandidateCollection>()}
-  , pfAlgo_(iConfig.getUntrackedParameter<bool>("debug",false))
+  : putToken_{produces<reco::PFCandidateCollection>()},
+  pfAlgo_(iConfig.getUntrackedParameter<bool>("debug",false)),
+  genParticlesToken_(consumes<reco::GenParticleCollection>(iConfig.getParameter<edm::InputTag>("genParticles")))
 {
   //--ab: get calibration factors for HF:
   auto thepfEnergyCalibrationHF = std::make_shared<PFEnergyCalibrationHF>(
@@ -420,6 +421,14 @@ PFProducer::beginRun(const edm::Run & run,
 void 
 PFProducer::produce(Event& iEvent, const EventSetup& iSetup)
 {
+
+  edm::Handle<reco::GenParticleCollection> genParticles;
+  iEvent.getByToken(genParticlesToken_,genParticles);
+
+  for (size_t i = 0; i < genParticles->size(); ++i){
+    std::cout << "Looping over gen particles pt = " << (*genParticles)[i].pt() << ", and eta = " << (*genParticles)[i].eta() << endl;
+  }
+
   LogDebug("PFProducer")<<"START event: " <<iEvent.id().event() <<" in run "<<iEvent.id().run()<<endl;
 
   //Assign the PFAlgo Parameters

@@ -29,6 +29,9 @@
 #include "RecoParticleFlow/PFProducer/interface/PFEGammaFilters.h"
 #include "RecoParticleFlow/PFProducer/interface/PFAlgo.h"
 
+// To be able to import GenParticle Collection
+#include "DataFormats/HepMCCandidate/interface/GenParticle.h"
+
 class PFEnergyCalibrationHF;
 class GBRForest;
 
@@ -115,6 +118,8 @@ class PFProducer : public edm::stream::EDProducer<> {
   /// particle flow algorithm
   PFAlgo pfAlgo_;
 
+   /// for matching with gen particles
+  edm::EDGetTokenT<reco::GenParticleCollection> genParticlesToken_;
 };
 
 #include "FWCore/Framework/interface/MakerMacros.h"
