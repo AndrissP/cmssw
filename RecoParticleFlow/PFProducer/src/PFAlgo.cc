@@ -1802,6 +1802,8 @@ void PFAlgo::processBlock( const reco::PFBlockRef& blockref,
     ::math::XYZVector hadronAtECAL = totalHcal * hadronDirection;
 
     // Loop over all tracks associated to this HCAL cluster
+    double posTrackMomentum = 0;
+    double negTrackMomentum = 0;
     for(auto const& trk : sortedTracks) {
 
       unsigned iTrack = trk.second;
@@ -2118,8 +2120,19 @@ void PFAlgo::processBlock( const reco::PFBlockRef& blockref,
 	  } // End loop ho associated to iTrack
 	} // end case: at least one ho element associated to iTrack
 
+    // cout << "Track momentum = " << trackMomentum << "trackRef->charge() = " << trackRef->charge() << endl;
+    if (trackRef->charge() > 0 ){
+      posTrackMomentum += trackMomentum;
+    }else{
+      negTrackMomentum += trackMomentum;
+    }
 
     } // end loop on tracks associated to hcal element iHcal
+
+    // assume negative tracks in hcal left a slightly smaller response
+    double antiparticle_corr = 0.3; // lower response coef proportional to the momentum of the negative tracks
+    totalHcal = totalHcal*(1 - antiparticle_corr*negTrackMomentum/(posTrackMomentum+negTrackMomentum));
+
 
     // Include totalHO in totalHCAL for the time being (it will be calibrated as HCAL energy)
     totalHcal += totalHO;
