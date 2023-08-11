@@ -16,8 +16,8 @@ TtSemiLepJetCombWMassDeltaTopMass::TtSemiLepJetCombWMassDeltaTopMass(const edm::
   maxBDiscLightJets_(cfg.getParameter<double>       ("maxBDiscLightJets")),
   neutrinoSolutionType_(cfg.getParameter<int>       ("neutrinoSolutionType")),
   maxNComb_         (cfg.getParameter<int>          ("maxNComb")),
-  scale2Wmass_      (cfg.getParameter<bool>         ("scale2Wmass")) //,
-  // jetCorrectionLevel_ (cfg.getParameter<std::string> ("jetCorrectionLevel"))
+  scale2Wmass_      (cfg.getParameter<bool>         ("scale2Wmass")),
+  jetCorrectionLevel_ (cfg.getParameter<std::string> ("jetCorrectionLevel"))
 {
   if(maxNJets_<4 && maxNJets_!=-1)
     throw cms::Exception("WrongConfig")
@@ -112,7 +112,7 @@ TtSemiLepJetCombWMassDeltaTopMass::produce(edm::Event& evt, const edm::EventSetu
   }
 
   // -----------------------------------------------------
-  // if saving two solutions, the second one only makes sence
+  // if saving two solutions, the second one only makes sense
   // if there are exactly two b jets, and 4 jets.
   // -----------------------------------------------------
   if(maxNComb_ == 2 && ( maxNJets !=4 || cntBJets != 2 ) ){
@@ -140,22 +140,23 @@ TtSemiLepJetCombWMassDeltaTopMass::produce(edm::Event& evt, const edm::EventSetu
   // associate those jets that get closest to the W mass
   // with their invariant mass to the hadronic W boson
   // -----------------------------------------------------
-  double wDist =-1.;
+  double wDist = -1.;
   std::vector<int> closestToWMassIndices;
   closestToWMassIndices.push_back(-1);
   closestToWMassIndices.push_back(-1);
-  for(unsigned idx=0; idx<maxNJets; ++idx){
-    if(useBTagging_ && (!isLJet[idx] || (cntBJets<=2 && isBJet[idx]))) continue;
-    for(unsigned jdx=(idx+1); jdx<maxNJets; ++jdx){
-      if(useBTagging_ && (!isLJet[jdx] || (cntBJets<=2 && isBJet[jdx]) || (cntBJets==3 && isBJet[idx] && isBJet[jdx]))) continue;
-      reco::Particle::LorentzVector sum =
-	(*jets)[idx].p4()+
-	(*jets)[jdx].p4();
-      if( wDist<0. || wDist>fabs(sum.mass()-wMass_) ){
-	wDist=fabs(sum.mass()-wMass_);
-	closestToWMassIndices.clear();
-	closestToWMassIndices.push_back(idx);
-	closestToWMassIndices.push_back(jdx);
+  for (unsigned idx = 0; idx < maxNJets; ++idx) {
+    if (useBTagging_ && (!isLJet[idx] || (cntBJets <= 2 && isBJet[idx])))
+      continue;
+    for (unsigned jdx = (idx + 1); jdx < maxNJets; ++jdx) {
+      if (useBTagging_ &&
+          (!isLJet[jdx] || (cntBJets <= 2 && isBJet[jdx]) || (cntBJets == 3 && isBJet[idx] && isBJet[jdx])))
+        continue;
+      reco::Particle::LorentzVector sum = (*jets)[idx].correctedP4(jetCorrectionLevel_, "uds") + (*jets)[jdx].correctedP4(jetCorrectionLevel_, "uds");
+      if (wDist < 0. || wDist > fabs(sum.mass() - wMass_)) {
+        wDist = fabs(sum.mass() - wMass_);
+        closestToWMassIndices.clear();
+        closestToWMassIndices.push_back(idx);
+        closestToWMassIndices.push_back(jdx);
       }
     }
   }
@@ -189,43 +190,40 @@ TtSemiLepJetCombWMassDeltaTopMass::produce(edm::Event& evt, const edm::EventSetu
   int hadB=-1;
   int lepB=-1;
   //?? Do we need to set these to empty particles if isValid(closestToWMassIndices[0], jets)=false ?
-  reco::Particle::LorentzVector light_q = (*jets)[closestToWMassIndices[0]].p4();
-  reco::Particle::LorentzVector light_qbar = (*jets)[closestToWMassIndices[1]].p4();
+  reco::Particle::LorentzVector light_q = (*jets)[closestToWMassIndices[0]].correctedP4(jetCorrectionLevel_, "uds");
+  reco::Particle::LorentzVector light_qbar = (*jets)[closestToWMassIndices[1]].correctedP4(jetCorrectionLevel_, "uds");
   const reco::Particle::LorentzVector hadW = light_q + light_qbar;
 
-  if( isValid(closestToWMassIndices[0], jets) && isValid(closestToWMassIndices[1], jets)) {
+  if (isValid(closestToWMassIndices[0], jets) && isValid(closestToWMassIndices[1], jets)) {
     // find hadronic b candidate
-    for(unsigned idx=0; idx<maxNJets; ++idx){
-      if(useBTagging_ && !isBJet[idx]) continue;
+    for (unsigned idx = 0; idx < maxNJets; ++idx) {
+      if (useBTagging_ && !isBJet[idx])
+        continue;
       // make sure it's not used up already from the hadronic W
-      if( (int)idx!=closestToWMassIndices[0] && (int)idx!=closestToWMassIndices[1] ){
-	reco::Particle::LorentzVector hadTop = hadW + (*jets)[idx].p4();
-	// find leptonic b candidate
-	for(unsigned jdx=0; jdx<maxNJets; ++jdx){
-	  if(useBTagging_ && !isBJet[jdx]) continue;
-	  // make sure it's not used up already from the hadronic branch
-	  if( (int)jdx!=closestToWMassIndices[0] && (int)jdx!=closestToWMassIndices[1] && jdx!=idx ){
-	    reco::Particle::LorentzVector lepTop = lepW + (*jets)[jdx].p4();
-	    if( deltaTop<0. || deltaTop>fabs(hadTop.mass()-lepTop.mass()) ){
-	      deltaTop=fabs(hadTop.mass()-lepTop.mass());
-	      hadB=idx;
-	      lepB=jdx;
-	    }
-	  }
-	}
+      if ((int)idx != closestToWMassIndices[0] && (int)idx != closestToWMassIndices[1]) {
+        reco::Particle::LorentzVector hadTop = hadW + (*jets)[idx].correctedP4(jetCorrectionLevel_, "bottom");
+        // find leptonic b candidate
+        for (unsigned jdx = 0; jdx < maxNJets; ++jdx) {
+          if (useBTagging_ && !isBJet[jdx])
+            continue;
+          // make sure it's not used up already from the hadronic branch
+          if ((int)jdx != closestToWMassIndices[0] && (int)jdx != closestToWMassIndices[1] && jdx != idx) {
+            reco::Particle::LorentzVector lepTop = lepW + (*jets)[jdx].correctedP4(jetCorrectionLevel_, "bottom");
+            if (deltaTop < 0. || deltaTop > fabs(hadTop.mass() - lepTop.mass())) {
+              deltaTop = fabs(hadTop.mass() - lepTop.mass());
+              hadB = idx;
+              lepB = jdx;
+            }
+          }
+        }
       }
     }
   }
 
   if( scale2Wmass_) {
-    if(( hadW.M() < 70 ) || ( 100 < hadW.M() )){
-      hadB=-1;
-      lepB=-1;
-    }
-      float W_mismatch = (float)wMass_/(float)hadW.M();
-    // std::cout << "had W = " << hadW.M() << ", W_mismatch = " << W_mismatch << std::endl;
-    light_q = light_q*W_mismatch;
-    light_qbar = light_qbar*W_mismatch;
+    float correctionFactor = wMass_/hadW.M();
+    light_q = light_q*correctionFactor;
+    light_qbar = light_qbar*correctionFactor;
   }
 
 
@@ -241,8 +239,8 @@ TtSemiLepJetCombWMassDeltaTopMass::produce(edm::Event& evt, const edm::EventSetu
 
   pPartonsHadP->push_back(pat::Particle(reco::LeafCandidate(0, light_q, math::XYZPoint())));
   pPartonsHadQ->push_back(pat::Particle(reco::LeafCandidate(0, light_qbar, math::XYZPoint())));
-  pPartonsHadB->push_back(pat::Particle(reco::LeafCandidate(0, (*jets)[hadB].p4(), math::XYZPoint())));
-  pPartonsLepB->push_back(pat::Particle(reco::LeafCandidate(0, (*jets)[lepB].p4(), math::XYZPoint())));
+  pPartonsHadB->push_back(pat::Particle(reco::LeafCandidate(0, (*jets)[hadB].correctedP4(jetCorrectionLevel_, "bottom"), math::XYZPoint())));
+  pPartonsLepB->push_back(pat::Particle(reco::LeafCandidate(0, (*jets)[lepB].correctedP4(jetCorrectionLevel_, "bottom"), math::XYZPoint())));
   pLeptons->push_back(pat::Particle(reco::LeafCandidate(0, leps->front().p4(), math::XYZPoint())));
   pNeutrinos->push_back(pat::Particle(reco::LeafCandidate(0, neutrino, math::XYZPoint())));
   
@@ -258,8 +256,8 @@ TtSemiLepJetCombWMassDeltaTopMass::produce(edm::Event& evt, const edm::EventSetu
     
     pPartonsHadP->push_back(pat::Particle(reco::LeafCandidate(0, light_q, math::XYZPoint())));
     pPartonsHadQ->push_back(pat::Particle(reco::LeafCandidate(0, light_qbar, math::XYZPoint())));
-    pPartonsHadB->push_back(pat::Particle(reco::LeafCandidate(0, (*jets)[lepB].p4(), math::XYZPoint())));
-    pPartonsLepB->push_back(pat::Particle(reco::LeafCandidate(0, (*jets)[hadB].p4(), math::XYZPoint())));
+    pPartonsHadB->push_back(pat::Particle(reco::LeafCandidate(0, (*jets)[lepB].correctedP4(jetCorrectionLevel_, "bottom"), math::XYZPoint())));
+    pPartonsLepB->push_back(pat::Particle(reco::LeafCandidate(0, (*jets)[hadB].correctedP4(jetCorrectionLevel_, "bottom"), math::XYZPoint())));
     pLeptons->push_back(pat::Particle(reco::LeafCandidate(0, leps->front().p4(), math::XYZPoint())));
     pNeutrinos->push_back(pat::Particle(reco::LeafCandidate(0, neutrino, math::XYZPoint())));
   
