@@ -1849,9 +1849,9 @@ void PFAlgo::processBlock( const reco::PFBlockRef& blockref,
       const reco::GenParticle* matchedGenParticle  = PFAlgo::matchTrackToGenParticle(trackRef, *genParticles);
       if (matchedGenParticle) {
 
-        if (_debug) std::cout << "Matched gen particle pt = " << matchedGenParticle->pt() << ", and eta = " << matchedGenParticle->eta() << ", and pdg Id = " << matchedGenParticle->pdgId() << std::endl;
+        if (debug_) std::cout << "Matched gen particle pt = " << matchedGenParticle->pt() << ", and eta = " << matchedGenParticle->eta() << ", and pdg Id = " << matchedGenParticle->pdgId() << std::endl;
       } else {
-        if (_debug) std::cout << "No matching gen particle found for the track." << std::endl;
+        if (debug_) std::cout << "No matching gen particle found for the track." << std::endl;
       }
       // std::cout << "Matched gen particle pt = " << matchedGenParticle->pt() << ", and eta = " << matchedGenParticle->eta() << endl;
       // The direction at ECAL entrance
