@@ -35,6 +35,10 @@
 #include "RecoParticleFlow/PFProducer/interface/PFElectronAlgo.h"
 #include "RecoParticleFlow/PFProducer/interface/PFPhotonAlgo.h"
 
+#include "DataFormats/HepMCCandidate/interface/GenParticle.h"
+#include "CommonTools/UtilAlgos/interface/DeltaR.h"
+#include "CommonTools/UtilAlgos/interface/MatchByDR.h"
+
 /// \brief Particle Flow Algorithm
 /*!
   \author Colin Bernet
@@ -151,16 +155,19 @@ class PFAlgo {
   //MIKEB : Parameters for the vertices..
   void setPFVertexParameters(bool useVertex, reco::VertexCollection const&  primaryVertices);
   
+  // match the responses of the particle gun to HCAL test beam data for hadrons an antihadrons
+  void setHadronCorrectorParameters(const edm::ParameterSet& pset);
+
   // FlorianB : Collection of e/g electrons
   void setEGElectronCollection(const reco::GsfElectronCollection & egelectrons);
 
   /// reconstruct particles (full framework case)
   /// will keep track of the block handle to build persistent references,
   /// and call reconstructParticles( const reco::PFBlockCollection& blocks, PFEGammaFilters const* pfegamma )
-  void reconstructParticles( const reco::PFBlockHandle& blockHandle, PFEGammaFilters const* pfegamma );
+  void reconstructParticles( const reco::PFBlockHandle& blockHandle, PFEGammaFilters const* pfegamma, const edm::Handle<reco::GenParticleCollection> & genParticles );
 
   /// reconstruct particles 
-  void reconstructParticles( const reco::PFBlockCollection& blocks, PFEGammaFilters const* pfegamma );
+  void reconstructParticles( const reco::PFBlockCollection& blocks, PFEGammaFilters const* pfegamma, const edm::Handle<reco::GenParticleCollection> & genParticles );
   
   /// Check HF Cleaning
   void checkCleaning( const reco::PFRecHitCollection& cleanedHF );
@@ -216,13 +223,17 @@ class PFAlgo {
 
   friend std::ostream& operator<<(std::ostream& out, const PFAlgo& algo);
   
+  bool select(const reco::TrackRef& track, const reco::GenParticle& genParticle) const;
+  double distance(const reco::TrackRef& track, const reco::GenParticle& genParticle) const;
+
  private:
 
   /// process one block. can be reimplemented in more sophisticated 
   /// algorithms
   void processBlock( const reco::PFBlockRef& blockref,
                              std::list<reco::PFBlockRef>& hcalBlockRefs, 
-                             std::list<reco::PFBlockRef>& ecalBlockRefs, PFEGammaFilters const* pfegamma );
+                             std::list<reco::PFBlockRef>& ecalBlockRefs, PFEGammaFilters const* pfegamma,
+                             const edm::Handle<reco::GenParticleCollection> & genParticles );
   
   /// Reconstruct a charged particle from a track
   /// Returns the index of the newly created candidate in pfCandidates_
@@ -398,12 +409,25 @@ class PFAlgo {
   double minDeltaMet_;
   double useBestMuonTrack_;
 
+  // Parameters for hadron antihadron response correction
+  bool CorrectPionAntipionResponse_;
+  bool CorrectKayonResponse_;
+
   //MIKE -May19th: Add option for the vertices....
   reco::Vertex       primaryVertex_;
   bool               useVertices_; 
 
   edm::Handle<reco::MuonCollection> muonHandle_;
 
+  const reco::GenParticle* matchTrackToGenParticle(const reco::TrackRef& trackRef,
+                                                   const reco::GenParticleCollection& genParticles);
+
+  const double get_pion_antipion_correction(double trackMomentum, const reco::GenParticle* matchedGen);
+  const double get_kayon_correction(double trackMomentum, const reco::GenParticle* matchedGen);
+  typedef const double (PFAlgo::*CorrectionFunction)(double trackMomentum, const reco::GenParticle*);
+  static std::map<int, CorrectionFunction> correctionFunctions;
+  static std::map<int, bool> correction_bools;
+  // reco::MatchByDR<reco::TrackRef, reco::GenParticle> deltaRMatcher_;
 };
 
 

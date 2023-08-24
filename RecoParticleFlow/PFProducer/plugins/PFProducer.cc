@@ -329,6 +329,9 @@ PFProducer::PFProducer(const edm::ParameterSet& iConfig)
   useHO_= iConfig.getParameter<bool>("useHO");
   pfAlgo_.setHOTag(useHO_);
 
+  // 
+  pfAlgo_.setHadronCorrectorParameters(iConfig);
+
   verbose_ = 
     iConfig.getUntrackedParameter<bool>("verbose",false);
 }
@@ -425,10 +428,6 @@ PFProducer::produce(Event& iEvent, const EventSetup& iSetup)
   edm::Handle<reco::GenParticleCollection> genParticles;
   iEvent.getByToken(genParticlesToken_,genParticles);
 
-  for (size_t i = 0; i < genParticles->size(); ++i){
-    std::cout << "Looping over gen particles pt = " << (*genParticles)[i].pt() << ", and eta = " << (*genParticles)[i].eta() << endl;
-  }
-
   LogDebug("PFProducer")<<"START event: " <<iEvent.id().event() <<" in run "<<iEvent.id().run()<<endl;
 
   //Assign the PFAlgo Parameters
@@ -450,7 +449,7 @@ PFProducer::produce(Event& iEvent, const EventSetup& iSetup)
 
   LogDebug("PFProducer")<<"particle flow is starting"<<endl;
 
-  pfAlgo_.reconstructParticles( blocks, pfegamma_.get() );
+  pfAlgo_.reconstructParticles( blocks, pfegamma_.get(), genParticles );
   
   if(verbose_) {
     ostringstream  str;
