@@ -1848,9 +1848,10 @@ void PFAlgo::processBlock( const reco::PFBlockRef& blockref,
       // }
       const reco::GenParticle* matchedGenParticle  = PFAlgo::matchTrackToGenParticle(trackRef, *genParticles);
       if (matchedGenParticle) {
-        std::cout << "Matched gen particle pt = " << matchedGenParticle->pt() << ", and eta = " << matchedGenParticle->eta() << ", and pdg Id = " << matchedGenParticle->pdgId() << std::endl;
+
+        if (_debug) std::cout << "Matched gen particle pt = " << matchedGenParticle->pt() << ", and eta = " << matchedGenParticle->eta() << ", and pdg Id = " << matchedGenParticle->pdgId() << std::endl;
       } else {
-        std::cout << "No matching gen particle found for the track." << std::endl;
+        if (_debug) std::cout << "No matching gen particle found for the track." << std::endl;
       }
       // std::cout << "Matched gen particle pt = " << matchedGenParticle->pt() << ", and eta = " << matchedGenParticle->eta() << endl;
       // The direction at ECAL entrance
@@ -2181,7 +2182,7 @@ void PFAlgo::processBlock( const reco::PFBlockRef& blockref,
     // for some hadrons (pion/kayons) the simulated response does not agree with the response of the HCAL test beam. We correct for that 
     if(debug_) cout << "total HCAL before hadron response correction = " << totalHcal << endl; 
     totalHcal += hadron_momentum_correction;
-    cout << "total HCAL after hadron response correction = " << totalHcal << endl; 
+    if(debug_) cout << "total HCAL after hadron response correction = " << totalHcal << endl; 
 
     // Include totalHO in totalHCAL for the time being (it will be calibrated as HCAL energy)
     totalHcal += totalHO;
