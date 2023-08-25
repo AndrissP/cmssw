@@ -411,7 +411,7 @@ class PFAlgo {
 
   // Parameters for hadron antihadron response correction
   bool CorrectPionAntipionResponse_;
-  bool CorrectKayonResponse_;
+  bool CorrectkaonResponse_;
 
   //MIKE -May19th: Add option for the vertices....
   reco::Vertex       primaryVertex_;
@@ -423,7 +423,7 @@ class PFAlgo {
                                                    const reco::GenParticleCollection& genParticles);
 
   const double get_pion_antipion_correction(double trackMomentum, const reco::GenParticle* matchedGen);
-  const double get_kayon_correction(double trackMomentum, const reco::GenParticle* matchedGen);
+  const double get_kaon_correction(double trackMomentum, const reco::GenParticle* matchedGen);
   typedef const double (PFAlgo::*CorrectionFunction)(double trackMomentum, const reco::GenParticle*);
   static std::map<int, CorrectionFunction> correctionFunctions;
   static std::map<int, bool> correction_bools;

@@ -21,7 +21,7 @@ particleFlowTmp = cms.EDProducer("PFProducer",
 
     # Verbose and debug flags
     verbose = cms.untracked.bool(False),
-    debug = cms.untracked.bool(False),
+    debug = cms.untracked.bool(True),
 
     # Use HO clusters in PF hadron reconstruction
     useHO = cms.bool(True),                                 
@@ -266,7 +266,7 @@ particleFlowTmp = cms.EDProducer("PFProducer",
     # match the calorimeter responses of the particle gun to HCAL test beam data for hadrons an antihadrons
     # options are avaiable for matching pi+/pi- and kaons.
     CorrectPionAntipionResponse = cms.bool(True),
-    CorrectKayonResponse = cms.bool(True),
+    CorrectkaonResponse = cms.bool(True),
 
 #    toRead = cms.untracked.vstring("PFfa_BARREL",
 #                                   "PFfa_ENDCAP",

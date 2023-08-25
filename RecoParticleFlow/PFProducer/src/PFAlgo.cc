@@ -349,7 +349,7 @@ void
 PFAlgo::setHadronCorrectorParameters(const edm::ParameterSet& pset) {
 
   CorrectPionAntipionResponse_ = pset.getParameter<bool>("CorrectPionAntipionResponse");
-  CorrectKayonResponse_ = pset.getParameter<bool>("CorrectKayonResponse");
+  CorrectkaonResponse_ = pset.getParameter<bool>("CorrectkaonResponse");
 
 }
 
@@ -1815,8 +1815,6 @@ void PFAlgo::processBlock( const reco::PFBlockRef& blockref,
     ::math::XYZVector hadronAtECAL = totalHcal * hadronDirection;
 
     // Loop over all tracks associated to this HCAL cluster
-    // double posTrackMomentum = 0;
-    // double negTrackMomentum = 0;
     double hadron_momentum_correction = 0;
     for(auto const& trk : sortedTracks) {
 
@@ -1831,29 +1829,15 @@ void PFAlgo::processBlock( const reco::PFBlockRef& blockref,
       reco::TrackRef trackRef = elements[iTrack].trackRef();
       assert( !trackRef.isNull() );
 
-      // for (size_t i = 0; i < 10; ++i){
-      //   std::cout << "Looping over gen particles pt = " << (*genParticles)[i].pt() << ", and eta = " << (*genParticles)[i].eta() << endl;
-      // }
-
       // Loop over genParticles and match to tracks
-      // int ii=0;
-      // for (const reco::GenParticle& genParticle : *genParticles) {
-      //   // const reco::PFCandidate* matchedPFCandidate = matchGenParticleToPFCandidate(genParticle, trackRef);
-      //   std::cout << "Looping over gen particles pt = " << genParticle.pt() << ", and eta = " << genParticle.eta() << endl;
-      //   ii+=1;
-      //   if (ii>3) break;
-        // if (matchedPFCandidate) {
-            // Perform your processing with the matched PFCandidate and genParticle
-        // }
-      // }
       const reco::GenParticle* matchedGenParticle  = PFAlgo::matchTrackToGenParticle(trackRef, *genParticles);
       if (matchedGenParticle) {
 
-        if (debug_) std::cout << "Matched gen particle pt = " << matchedGenParticle->pt() << ", and eta = " << matchedGenParticle->eta() << ", and pdg Id = " << matchedGenParticle->pdgId() << std::endl;
+        if (debug_) std::cout << "Track matched to a gen particle with pt = " << matchedGenParticle->pt() << ", and eta = " << matchedGenParticle->eta() << ", and pdg Id = " << matchedGenParticle->pdgId() << std::endl;
       } else {
-        if (debug_) std::cout << "No matching gen particle found for the track." << std::endl;
+        if (debug_) std::cout << "No matching gen particle found for this track." << std::endl;
       }
-      // std::cout << "Matched gen particle pt = " << matchedGenParticle->pt() << ", and eta = " << matchedGenParticle->eta() << endl;
+
       // The direction at ECAL entrance
       const ::math::XYZPointF& chargedPosition =
 	dynamic_cast<const reco::PFBlockElementTrack*>(&elements[iTrack])->positionAtECALEntrance();
@@ -2171,7 +2155,7 @@ void PFAlgo::processBlock( const reco::PFBlockRef& blockref,
           const double hadron_momentum_correction_tmp = correctionFunction(trackMomentum, matchedGenParticle);
           if(debug_ && hadron_momentum_correction_tmp>0){
             hadron_momentum_correction += hadron_momentum_correction_tmp; 
-            cout << "hadron response correction = " << hadron_momentum_correction_tmp << ", total hadron response correction = " << hadron_momentum_correction << endl;
+            cout << "trackMomentum = " << trackMomentum << ", hadron response correction = " << hadron_momentum_correction_tmp << ", total hadron response correction = " << hadron_momentum_correction << endl;
           }
         }
       }
@@ -2179,7 +2163,7 @@ void PFAlgo::processBlock( const reco::PFBlockRef& blockref,
 
     } // end loop on tracks associated to hcal element iHcal
 
-    // for some hadrons (pion/kayons) the simulated response does not agree with the response of the HCAL test beam. We correct for that 
+    // for some hadrons (pion/kaons) the simulated response does not agree with the response of the HCAL test beam. We correct for that 
     if(debug_) cout << "total HCAL before hadron response correction = " << totalHcal << endl; 
     totalHcal += hadron_momentum_correction;
     if(debug_) cout << "total HCAL after hadron response correction = " << totalHcal << endl; 
@@ -3887,30 +3871,31 @@ const reco::GenParticle* PFAlgo::matchTrackToGenParticle(const reco::TrackRef& t
 
 const double PFAlgo::get_pion_antipion_correction(double trackMomentum, const reco::GenParticle* matchedGen){
   // obtained fitting the ratio plot for the pion 2006 test beam data vs MC
-  float pi_plus_id = 211;
-  if ((matchedGen && matchedGen->pdgId())==-pi_plus_id ) {
-    // float correction_sign =  matchedGen->pdgId() == pi_plus_id ? +1 : -1;
-      if (trackMomentum>6) {
-        return 0;
-      } else {
-        return (-1)*(6-trackMomentum) * 0.02; // data from HCAL test beam: 8% at 1 GeV, 0 at 5/6GeV.
-      }
+  // sigmoid fit funciton is used assuming y->1 at x->infty
+  int pi_plus_id = 211; //shift only pi-
+  if ((matchedGen->pdgId())==-pi_plus_id ) {
+      double x = trackMomentum;
+      double p0 = -0.114;
+      double p1 = 1.0;
+      double p2 = 2.92;
+      double C = (1 - p0) + p0 / (1 + std::exp(-p1 * (x - p2)));
+      return x*(1-1/C);
     } else {
       return 0;
     }
   }
 
-const double PFAlgo::get_kayon_correction(double trackMomentum, const reco::GenParticle* matchedGen){
-  // obtained fitting the ratio plot for the kayon 2006 test beam data vs MC
-  float kayon_plus_id = 321;
-  if (matchedGen && abs(matchedGen->pdgId())==kayon_plus_id){
+const double PFAlgo::get_kaon_correction(double trackMomentum, const reco::GenParticle* matchedGen){
+  // obtained fitting the ratio plot for the kaon 2006 test beam data vs MC
+  // sigmoid fit funciton is used assuming y->1 at x->infty
+  int kaon_plus_id = 321;
+  if (abs(matchedGen->pdgId())==kaon_plus_id){
     double x = trackMomentum;
-    if (x>10) {
-      x=10;
-    } else if(x<3.5){
-      x=3.5;
-    }
-    return 0.074 + 0.0868*x - 0.0162*pow(x, 2) + 7.513e-04*pow(x,3);
+    double p0 = 0.241;
+    double p1 = 0.492;
+    double p2 = 8.01;
+    double C = 1/((1 - p0) + p0 / (1 + std::exp(-p1 * (x - p2))));
+    return x*(1-1/C);
   } else {
     return 0;
   }
@@ -3918,12 +3903,12 @@ const double PFAlgo::get_kayon_correction(double trackMomentum, const reco::GenP
 
 std::map<int, PFAlgo::CorrectionFunction> PFAlgo::correctionFunctions = {
     {211,  &PFAlgo::get_pion_antipion_correction}, //pion
-    {321, &PFAlgo::get_kayon_correction} //kayon
+    {321, &PFAlgo::get_kaon_correction} //kaon
 };
 
 std::map<int, bool> PFAlgo::correction_bools = {
     {211, &PFAlgo::CorrectPionAntipionResponse_},
-    {321, &PFAlgo::CorrectKayonResponse_}
+    {321, &PFAlgo::CorrectkaonResponse_}
 };
 
 // bool PFAlgo::select(const reco::TrackRef& track, const reco::GenParticle& genParticle) const {
