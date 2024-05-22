@@ -9,6 +9,9 @@
 #include "AnalysisDataFormats/TopObjects/interface/TtSemiLepEvtPartons.h"
 #include "TopQuarkAnalysis/TopKinFitter/interface/TtSemiLepKinFitter.h"
 
+using std::cout;
+using std::endl;
+
 template <typename LeptonCollection>
 class TtSemiLepKinFitProducer : public edm::EDProducer {
 
@@ -367,6 +370,7 @@ void TtSemiLepKinFitProducer<LeptonCollection>::produce(edm::Event& evt, const e
       // indices referring to the jet combination
       pCombi->push_back( result->JetCombi );
       // chi2
+      cout << "Chi2 = " << result->Chi2 << endl;
       pChi2->push_back( result->Chi2 );
       // chi2 probability
       pProb->push_back( result->Prob );
@@ -381,6 +385,8 @@ void TtSemiLepKinFitProducer<LeptonCollection>::produce(edm::Event& evt, const e
   evt.put(std::move(pPartonsLepB), "PartonsLepB");
   evt.put(std::move(pLeptons    ), "Leptons"    );
   evt.put(std::move(pNeutrinos  ), "Neutrinos"  );
+  // for(int i=0; i < pChi2->size(); i++)
+    // cout << "i = " << i << "chi2 = " << *pChi2.at(i) << "pProb = " << *pProb.at(i) << endl;
   evt.put(std::move(pChi2       ), "Chi2"       );
   evt.put(std::move(pProb       ), "Prob"       );
   evt.put(std::move(pStatus     ), "Status"     );
