@@ -114,8 +114,11 @@ std::vector<std::string> JetCorrFactorsProducer::expand(const std::vector<std::s
           message << "Jet energy corrections requested for level: L7Parton and type: 'T'. \n"
                   << "For this combination there is no GLUON correction available. The    \n"
                   << "correction for this flavor type will be taken from 'J'.";
+          expand.push_back(std::string(*level).append("_").append("g").append("J"));
         }
-        expand.push_back(std::string(*level).append("_").append("g").append("J"));
+        else {
+          expand.push_back(std::string(*level).append("_").append("g").append(type_));
+        }
       }
       if (flavor == JetCorrFactors::UDS)
         expand.push_back(std::string(*level).append("_").append("q").append(type_));
