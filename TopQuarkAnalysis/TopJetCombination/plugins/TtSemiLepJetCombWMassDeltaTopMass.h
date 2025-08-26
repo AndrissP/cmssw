@@ -38,6 +38,8 @@ class TtSemiLepJetCombWMassDeltaTopMass : public edm::EDProducer {
   int maxNComb_;
   bool scale2Wmass_;
   std::string jetCorrectionLevel_;
+  bool bestBs_; // whether to use b-tag emulation (the emulated b jets are the first two jets) or not
+  int verbose_; // verbosity level (1: print the input parameters, 0: silent)
 };
 
 #endif

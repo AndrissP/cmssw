@@ -17,13 +17,28 @@ TtSemiLepJetCombWMassDeltaTopMass::TtSemiLepJetCombWMassDeltaTopMass(const edm::
   neutrinoSolutionType_(cfg.getParameter<int>       ("neutrinoSolutionType")),
   maxNComb_         (cfg.getParameter<int>          ("maxNComb")),
   scale2Wmass_      (cfg.getParameter<bool>         ("scale2Wmass")),
-  jetCorrectionLevel_ (cfg.getParameter<std::string> ("jetCorrectionLevel"))
+  jetCorrectionLevel_ (cfg.getParameter<std::string> ("jetCorrectionLevel")),
+  bestBs_           (cfg.getParameter<bool>         ("useBTagEmulation")),
+  verbose_          (cfg.getParameter<int>          ("verbose"))
 {
   if(maxNJets_<4 && maxNJets_!=-1)
     throw cms::Exception("WrongConfig")
       << "Parameter maxNJets can not be set to " << maxNJets_ << ". \n"
-      << "It has to be larger than 4 or can be set to -1 to take all jets.";
+      << "It has to be at least 4 or can be set to -1 to take all jets.";
 
+  if(verbose_>0) {
+    std::cout << "TtSemiLepJetCombWMassDeltaTopMass: maxNJets = " << maxNJets_ << std::endl;
+    std::cout << "TtSemiLepJetCombWMassDeltaTopMass: wMass = " << wMass_ << std::endl;
+    std::cout << "TtSemiLepJetCombWMassDeltaTopMass: useBTagging = " << useBTagging_ << std::endl;
+    std::cout << "TtSemiLepJetCombWMassDeltaTopMass: bTagAlgorithm = " << bTagAlgorithm_ << std::endl;
+    std::cout << "TtSemiLepJetCombWMassDeltaTopMass: minBDiscBJets = " << minBDiscBJets_ << std::endl;
+    std::cout << "TtSemiLepJetCombWMassDeltaTopMass: maxBDiscLightJets = " << maxBDiscLightJets_ << std::endl;
+    std::cout << "TtSemiLepJetCombWMassDeltaTopMass: neutrinoSolutionType = " << neutrinoSolutionType_ << std::endl;
+    std::cout << "TtSemiLepJetCombWMassDeltaTopMass: maxNComb = " << maxNComb_ << std::endl;
+    std::cout << "TtSemiLepJetCombWMassDeltaTopMass: scale2Wmass = " << scale2Wmass_ << std::endl;
+    std::cout << "TtSemiLepJetCombWMassDeltaTopMass: jetCorrectionLevel = " << jetCorrectionLevel_ << std::endl;
+    std::cout << "TtSemiLepJetCombWMassDeltaTopMass: useBTagEmulation = " << bestBs_ << std::endl;
+  }
   produces<std::vector<std::vector<int> > >();
   produces<int>("NumberOfConsideredJets");
   produces<std::vector<double> >("Chi2");
@@ -74,6 +89,7 @@ TtSemiLepJetCombWMassDeltaTopMass::produce(edm::Event& evt, const edm::EventSetu
 
   // skip events without lepton candidate or less than 4 jets or no MET
   if(leps->empty() || jets->size() < 4 || mets->empty()){
+    std::cout << "lost event" << std::endl;
     pOut->push_back( match );
     evt.put(std::move(pOut));
     *pJetsConsidered = jets->size();
@@ -104,10 +120,19 @@ TtSemiLepJetCombWMassDeltaTopMass::produce(edm::Event& evt, const edm::EventSetu
   std::vector<bool> isLJet;
   int cntBJets = 0;
   if(useBTagging_) {
-    for(unsigned int idx=0; idx<maxNJets; ++idx) {
-      isBJet.push_back( ((*jets)[idx].bDiscriminator(bTagAlgorithm_) > minBDiscBJets_    ) );
-      isLJet.push_back( ((*jets)[idx].bDiscriminator(bTagAlgorithm_) < maxBDiscLightJets_) );
-      if((*jets)[idx].bDiscriminator(bTagAlgorithm_) > minBDiscBJets_    )cntBJets++;
+    if(bestBs_) { // in the emulation mode (bestBs_==true) the first two jets with the highest b discriminator are taken as b jets
+      for(unsigned int idx=0; idx<maxNJets; ++idx) {
+        isBJet.push_back( (idx<2) );
+        isLJet.push_back( (idx>=2) );
+        if(idx<2)cntBJets++;
+      }
+    } else {
+      for(unsigned int idx=0; idx<maxNJets; ++idx) {
+        isBJet.push_back( ((*jets)[idx].bDiscriminator(bTagAlgorithm_) > minBDiscBJets_    ) );
+        isLJet.push_back( ((*jets)[idx].bDiscriminator(bTagAlgorithm_) < maxBDiscLightJets_) );
+        if((*jets)[idx].bDiscriminator(bTagAlgorithm_) > minBDiscBJets_    )cntBJets++;
+      }
+      
     }
   }
 
@@ -139,6 +164,8 @@ TtSemiLepJetCombWMassDeltaTopMass::produce(edm::Event& evt, const edm::EventSetu
   // -----------------------------------------------------
   // associate those jets that get closest to the W mass
   // with their invariant mass to the hadronic W boson
+  // In case there are exactly four jets and two of those are b tagged,
+  // the W jets are the non-b jets
   // -----------------------------------------------------
   double wDist = -1.;
   std::vector<int> closestToWMassIndices;
